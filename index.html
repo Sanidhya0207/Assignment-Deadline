@@ -94,6 +94,26 @@
       font-size: 13px;
     }
 
+    .warning-row {
+      background-color: #fff3cd;
+    }
+
+    .warning-text {
+      color: #d63031;
+      font-weight: bold;
+      font-size: 12px;
+    }
+
+    .submitted-row {
+      background-color: #d4edda;
+    }
+
+    td input[type="checkbox"] {
+      margin: 0;
+      text-align: left;
+      display: block;
+    }
+
     footer {
       text-align: center;
       padding: 15px;
@@ -132,6 +152,8 @@
 
   <section id="view">
     <h2>Your Assignments</h2>
+    <label>Search by Task or Subject:</label>
+    <input type="text" id="search" placeholder="Type to search..." onkeyup="showTasks()">
     <table>
       <thead>
         <tr>
@@ -139,6 +161,8 @@
           <th>Task</th>
           <th>Subject</th>
           <th>Deadline</th>
+          <th>Status</th>
+          <th>Warning</th>
           <th>Action</th>
         </tr>
       </thead>
@@ -152,6 +176,20 @@
   <script>
     var tasks = [];
 
+
+    function saveTasks() {
+      localStorage.setItem("tasks", JSON.stringify(tasks));
+    }
+
+
+    function loadTasks() {
+      var stored = localStorage.getItem("tasks");
+      if (stored != null) {
+        tasks = JSON.parse(stored);
+      }
+      showTasks();
+    }
+
     function addTask() {
       var t = document.getElementById("task").value;
       var s = document.getElementById("subject").value;
@@ -163,7 +201,8 @@
         return;
       }
       err.innerText = "";
-      tasks.push({ task: t, subject: s, deadline: d });
+      tasks.push({ task: t, subject: s, deadline: d, isSubmitted: false });
+      saveTasks();
       document.getElementById("task").value = "";
       document.getElementById("subject").value = "";
       document.getElementById("deadline").value = "";
@@ -172,6 +211,7 @@
 
     function removeTask(index) {
       tasks.splice(index, 1);
+      saveTasks();
       showTasks();
     }
 
@@ -180,20 +220,88 @@
       var empty = document.getElementById("empty");
       list.innerHTML = "";
 
+      // Search/Filter: 
+      var searchVal = document.getElementById("search").value.toLowerCase();
+
       if (tasks.length == 0) {
         empty.style.display = "block";
         return;
       }
-      empty.style.display = "none";
+
+      var matchCount = 0;
 
       for (var i = 0; i < tasks.length; i++) {
+
+
+        var taskName = tasks[i].task.toLowerCase();
+        var subjectName = tasks[i].subject.toLowerCase();
+        if (taskName.indexOf(searchVal) == -1 && subjectName.indexOf(searchVal) == -1) {
+          continue;
+        }
+
+        matchCount = matchCount + 1;
         var row = document.createElement("tr");
-        row.innerHTML = "<td>" + (i + 1) + "</td><td>" + tasks[i].task +
-          "</td><td>" + tasks[i].subject + "</td><td>" + tasks[i].deadline +
-          "</td><td><button onclick='removeTask(" + i + ")' style='background:red;color:white;border:none;padding:5px 10px;border-radius:4px;cursor:pointer;'>Delete</button></td>";
+
+
+        var today = new Date();
+        var parts = tasks[i].deadline.split("-");
+        var deadlineDate = new Date(parts[0], parts[1] - 1, parts[2]);
+        var timeDiff = deadlineDate.getTime() - today.getTime();
+        var daysLeft = Math.ceil(timeDiff / (1000 * 60 * 60 * 24));
+        var isApproaching = (daysLeft >= 0 && daysLeft <= 3);
+
+
+        var warningText = "";
+        if (tasks[i].isSubmitted) {
+          warningText = "Submitted";
+          row.className = "submitted-row";
+        } else if (isApproaching) {
+          warningText = "<span class='warning-text'>Pending - Due Soon!</span>";
+          row.className = "warning-row";
+        } else if (daysLeft < 0) {
+          warningText = "<span class='warning-text'>Overdue!</span>";
+          row.className = "warning-row";
+        } else {
+          warningText = "On Track";
+        }
+
+
+        var checkedAttr = tasks[i].isSubmitted ? "checked" : "";
+
+        row.innerHTML = "<td>" + matchCount + "</td>" +
+          "<td>" + tasks[i].task + "</td>" +
+          "<td>" + tasks[i].subject + "</td>" +
+          "<td>" + tasks[i].deadline + "</td>" +
+          "<td><input type='checkbox' onclick='toggleStatus(" + i + ")' " + checkedAttr + "></td>" +
+          "<td>" + warningText + "</td>" +
+          "<td><button onclick='removeTask(" + i + ")' style='background:red;color:white;border:none;padding:5px 10px;border-radius:4px;cursor:pointer;'>Remove</button></td>";
+
         list.appendChild(row);
       }
+
+
+      if (matchCount == 0) {
+        empty.style.display = "block";
+        empty.innerText = "No matching assignments found.";
+      } else {
+        empty.style.display = "none";
+        empty.innerText = "No assignments added yet.";
+      }
     }
+
+
+    function toggleStatus(index) {
+      if (tasks[index].isSubmitted == true) {
+        tasks[index].isSubmitted = false;
+      } else {
+        tasks[index].isSubmitted = true;
+      }
+      saveTasks();
+      showTasks();
+    }
+
+
+    loadTasks();
   </script>
 </body>
 
